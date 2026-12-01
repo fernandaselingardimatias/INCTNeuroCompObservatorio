@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa do INCT NeuroComp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Michroma&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  /* Paleta do manual de marca do INCT NeuroComp (references/identidade-visual-neurocomp.md).
+     #55539f é a conversão do RGB 85/83/159; o manual repete #382666 nessa linha. */
+  :root {
+    --roxo: #382666;
+    --roxo-medio: #55539f;
+    --lilas: #e1cde5;
+    --cinza-claro: #edecec;
+    --cinza: #7a7a7a;
+    --preto: #000000;
+    --fundo: #f7f6f7;
+    --cartao: #ffffff;
+    --texto: #1d1430;
+    --texto-suave: #5b5566;
+    --borda: #dcd6e2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Barlow", "DIN Pro", system-ui, sans-serif;
+    background: var(--fundo);
+    color: var(--texto);
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  a { color: var(--roxo-medio); }
+  header {
+    background: var(--roxo);
+    color: #fff;
+    padding: 20px 16px 22px;
+  }
+  .topo {
+    max-width: 1240px; margin: 0 auto;
+    display: flex; gap: 24px; align-items: center; flex-wrap: wrap;
+  }
+  .topo img { height: 64px; width: auto; }
+  .topo h1 {
+    font-family: "Michroma", "Conthrax", sans-serif;
+    font-weight: 400; font-size: 1.35rem; letter-spacing: .04em;
+    margin: 0 0 6px;
+  }
+  .topo p { margin: 0; color: var(--lilas); max-width: 640px; }
+  .numeros {
+    max-width: 1240px; margin: 18px auto 0; display: flex; gap: 10px; flex-wrap: wrap;
+  }
+  .numero {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(225,205,229,.35);
+    border-radius: 10px; padding: 8px 14px; min-width: 120px;
+  }
+  .numero b { font-family: "Michroma", sans-serif; font-weight: 400; font-size: 1.3rem; display: block; }
+  .numero span { color: var(--lilas); font-size: .85rem; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; }
+  .controles { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .controles input {
+    flex: 1 1 260px; padding: 10px 12px; font: inherit;
+    border: 1px solid var(--borda); border-radius: 8px; background: #fff;
+  }
+  .controles input:focus { outline: 2px solid var(--roxo-medio); outline-offset: 1px; }
+  .dica { color: var(--texto-suave); font-size: .9rem; }
+  .grade { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+  #mapa {
+    height: 620px; border-radius: 12px; border: 1px solid var(--borda);
+    background: var(--cinza-claro);
+  }
+  .leaflet-container { font-family: inherit; }
+  .painel {
+    background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px;
+    padding: 16px; height: 620px; overflow-y: auto;
+  }
+  .painel h2 {
+    font-family: "Michroma", sans-serif; font-weight: 400; font-size: 1.05rem;
+    color: var(--roxo); margin: 0 0 4px;
+  }
+  .painel .sub { color: var(--texto-suave); margin: 0 0 14px; font-size: .92rem; }
+  .ranking { list-style: none; padding: 0; margin: 0; }
+  .ranking li { margin: 0 0 6px; }
+  .ranking button {
+    width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: #fff;
+    font: inherit; cursor: pointer; text-align: left;
+  }
+  .ranking button:hover { border-color: var(--roxo-medio); background: #faf7fb; }
+  .barra { flex: 1; height: 6px; background: var(--cinza-claro); border-radius: 4px; overflow: hidden; }
+  .barra i { display: block; height: 100%; background: var(--roxo-medio); }
+  .inst { margin: 16px 0 8px; font-weight: 700; color: var(--roxo); font-size: .95rem; }
+  .inst small { font-weight: 400; color: var(--texto-suave); }
+  .pessoa {
+    border: 1px solid var(--borda); border-left: 4px solid var(--roxo-medio);
+    border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; display: flex; gap: 12px;
+  }
+  .pessoa img { width: 48px; height: 48px; object-fit: contain; border-radius: 6px; background: var(--cinza-claro); flex: none; }
+  .pessoa .nome { font-weight: 700; }
+  .pessoa .nome a { color: var(--texto); text-decoration: none; }
+  .pessoa .nome a:hover { text-decoration: underline; }
+  .pessoa .grupo { color: var(--texto-suave); font-size: .92rem; margin: 2px 0 6px; }
+  .grupo.vazio { font-style: italic; }
+  .links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    font-size: .8rem; padding: 2px 9px; border-radius: 999px; text-decoration: none;
+    background: var(--lilas); color: var(--roxo); border: 1px solid transparent;
+  }
+  .chip.aviso { background: #fff; border-color: var(--lilas); color: var(--texto-suave); }
+  .extensao { margin-top: 6px; font-size: .84rem; color: var(--texto-suave); }
+  .extensao b { color: var(--roxo); font-weight: 600; }
+  .voltar { background: none; border: 0; color: var(--roxo-medio); font: inherit; cursor: pointer; padding: 0; margin-bottom: 10px; }
+  .filtros { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
+  .filtros fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .filtros legend { float: left; margin-right: 6px; font-weight: 600; color: var(--roxo); font-size: .9rem; }
+  .filtro {
+    font: inherit; font-size: .88rem; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--borda); background: #fff; color: var(--texto);
+  }
+  .filtro[aria-pressed="true"] { background: var(--roxo); border-color: var(--roxo); color: #fff; }
+  .filtro:focus-visible, .camada input:focus-visible { outline: 2px solid var(--roxo-medio); outline-offset: 2px; }
+  .camada { font-size: .88rem; display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+  .camada input { accent-color: var(--roxo); }
+  .projeto { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #f6f0f8; border: 1px solid var(--lilas); }
+  .projeto b { color: var(--roxo); }
+  .projeto p { margin: 2px 0 4px; font-size: .88rem; }
+  .projeto small { color: var(--texto-suave); display: block; margin-bottom: 4px; }
+  .selo { font-size: .72rem; background: var(--roxo); color: #fff; border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
+  .vazio-filtro { color: var(--texto-suave); padding: 8px 0; }
+  section.bloco { margin-top: 32px; }
+  section.bloco h2 {
+    font-family: "Michroma", sans-serif; font-weight: 400; color: var(--roxo); font-size: 1.15rem;
+  }
+  .paises { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .pais { background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 12px 14px; }
+  .pais h3 { margin: 0 0 6px; font-size: 1rem; color: var(--roxo); }
+  .pais ul { margin: 0; padding-left: 18px; font-size: .92rem; }
+  .pais li span { color: var(--texto-suave); }
+  .notas { font-size: .92rem; color: var(--texto-suave); max-width: 860px; }
+  .notas li { margin-bottom: 6px; }
+  footer { background: var(--roxo); color: var(--lilas); text-align: center; padding: 16px; font-size: .85rem; }
+  .legenda { background: #fff; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borda); font-size: .8rem; line-height: 1.5; }
+  .legenda i { display: inline-block; width: 14px; height: 10px; margin-right: 6px; vertical-align: middle; }
+  .erro-mapa { padding: 24px; color: var(--texto-suave); }
+  @media (max-width: 860px) {
+    .grade { grid-template-columns: 1fr; }
+    #mapa { height: 420px; }
+    .painel { height: auto; max-height: 560px; }
+    .topo img { height: 48px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="topo">
+    <img src="logo-neurocomp.png" alt="INCT NeuroComp, INCT de Computação Neural">
+    <div>
+      <h1>Onde está o INCT NeuroComp</h1>
+      <p>Pesquisadores principais por estado e instituição, com seus grupos de pesquisa, canais e projetos de extensão.</p>
+    </div>
+  </div>
+  <div class="numeros" id="numeros"></div>
+</header>
+
+<main>
+  <div class="controles">
+    <input id="busca" type="search" placeholder="Buscar pesquisador, grupo, projeto ou instituição" aria-label="Buscar pesquisador, grupo, projeto ou instituição">
+    <span class="dica">Clique num estado ou num ponto do mapa.</span>
+  </div>
+  <div class="filtros">
+    <fieldset id="filtros">
+      <legend>Mostrar</legend>
+      <button class="filtro" data-f="todos" aria-pressed="true">Todos</button>
+      <button class="filtro" data-f="extensao" aria-pressed="false">Só com projeto de extensão</button>
+      <button class="filtro" data-f="grupo" aria-pressed="false">Com grupo identificado</button>
+      <button class="filtro" data-f="instagram" aria-pressed="false">Com Instagram</button>
+    </fieldset>
+    <fieldset>
+      <legend>Camadas</legend>
+      <label class="camada"><input type="checkbox" id="cam-estados" checked> Estados</label>
+      <label class="camada"><input type="checkbox" id="cam-pontos" checked> Instituições</label>
+    </fieldset>
+  </div>
+  <div class="grade">
+    <div id="mapa" role="region" aria-label="Mapa do Brasil com os pesquisadores por estado"></div>
+    <aside class="painel" id="painel" aria-live="polite"></aside>
+  </div>
+
+  <section class="bloco">
+    <h2>Colaborações no exterior</h2>
+    <div class="paises" id="paises"></div>
+  </section>
+
+  <section class="bloco">
+    <h2>Como ler o mapa</h2>
+    <ul class="notas">
+      <li>A cor do estado mostra quantos pesquisadores principais estão nele. Cada ponto é uma instituição numa cidade; o tamanho cresce com o número de pesquisadores.</li>
+      <li>Nomes, instituições e Lattes vêm da página <a href="https://inctneurocomp.com/researchers/">Pesquisadores</a> do site do INCT. Grupos, sites, Instagram e logos vêm de um levantamento feito em 30/11/2026 nos sites dos grupos e das universidades, <b>ainda não conferido pelos pesquisadores</b>. Quando o grupo não aparece, ele não foi encontrado, o que não quer dizer que não exista.</li>
+      <li>Um Instagram marcado "a confirmar" foi achado por busca e não foi confirmado pelo grupo.</li>
+      <li>Os pontos ficam no centro da cidade da instituição, não no endereço do campus. Na USP, cada pesquisador está no campus do seu instituto (São Paulo, São Carlos ou Ribeirão Preto); a UNIFESP está em São José dos Campos.</li>
+      <li>Os projetos de extensão estão sendo levantados. O filtro "Só com projeto de extensão" mostra apenas quem já tem projeto registrado; quem aparece com "a levantar" pode ter projetos que ainda não entraram.</li>
+      <li>A malha dos estados vem da API de malhas do IBGE.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>INCT NeuroComp · Equipe ADC · versão de <span id="versao"></span></footer>
+
+<script src="dados.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function () {
+  const D = window.DADOS;
+  const TODOS = D.pesquisadores;
+  const UF_NOME = {
+    AC:"Acre", AL:"Alagoas", AP:"Amapá", AM:"Amazonas", BA:"Bahia", CE:"Ceará", DF:"Distrito Federal",
+    ES:"Espírito Santo", GO:"Goiás", MA:"Maranhão", MT:"Mato Grosso", MS:"Mato Grosso do Sul",
+    MG:"Minas Gerais", PA:"Pará", PB:"Paraíba", PR:"Paraná", PE:"Pernambuco", PI:"Piauí",
+    RJ:"Rio de Janeiro", RN:"Rio Grande do Norte", RS:"Rio Grande do Sul", RO:"Rondônia", RR:"Roraima",
+    SC:"Santa Catarina", SP:"São Paulo", SE:"Sergipe", TO:"Tocantins"
+  };
+  const COD_UF = {11:"RO",12:"AC",13:"AM",14:"RR",15:"PA",16:"AP",17:"TO",21:"MA",22:"PI",23:"CE",
+    24:"RN",25:"PB",26:"PE",27:"AL",28:"SE",29:"BA",31:"MG",32:"ES",33:"RJ",35:"SP",41:"PR",42:"SC",
+    43:"RS",50:"MS",51:"MT",52:"GO",53:"DF"};
+  const FILTROS = {
+    todos: { rotulo: "pesquisadores principais", f: () => true },
+    extensao: { rotulo: "com projeto de extensão", f: p => p.extensao.length > 0 },
+    grupo: { rotulo: "com grupo identificado", f: p => !!p.grupo },
+    instagram: { rotulo: "com Instagram", f: p => !!p.instagram },
+  };
+  let filtro = "todos";
+  let ufAberta = null;
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const igUrl = h => "https://www.instagram.com/" + h.replace(/^@/, "") + "/";
+  const plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
+  const ativos = () => TODOS.filter(FILTROS[filtro].f);
+  const agruparUF = lista => { const o = {}; lista.forEach(p => (o[p.uf] = o[p.uf] || []).push(p)); return o; };
+
+  document.getElementById("versao").textContent =
+    new Date(D.gerado_em + "T12:00:00").toLocaleDateString("pt-BR");
+
+  function numeros() {
+    const lista = ativos();
+    const paises = new Set(D.exterior.map(e => e.pais));
+    const nExt = TODOS.filter(FILTROS.extensao.f).length;
+    document.getElementById("numeros").innerHTML = [
+      [lista.length, FILTROS[filtro].rotulo],
+      [new Set(lista.map(p => p.instituicao)).size, "instituições no Brasil"],
+      [Object.keys(agruparUF(lista)).length, "estados"],
+      [nExt, nExt === 1 ? "pesquisador com extensão registrada" : "pesquisadores com extensão registrada"],
+      [D.exterior.length, "colaboradores em " + paises.size + " países"],
+    ].map(([n, t]) => `<div class="numero"><b>${n}</b><span>${t}</span></div>`).join("");
+  }
+
+  function blocoExtensao(p) {
+    if (!p.extensao.length) return `<div class="extensao"><b>Projetos de extensão:</b> a levantar</div>`;
+    return p.extensao.map(x => `<div class="projeto"><b>${esc(x.nome)}</b> <span class="selo">extensão</span>
+      ${x.descricao ? `<p>${esc(x.descricao)}</p>` : ""}
+      ${x.financiamento ? `<small>${esc(x.financiamento)}</small>` : ""}
+      <div class="links">${(x.links || []).map(l => `<a class="chip" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo)}</a>`).join("")}</div>
+    </div>`).join("");
+  }
+
+  function cartao(p) {
+    const links = [];
+    if (p.site_grupo) links.push(`<a class="chip" href="${esc(p.site_grupo)}" target="_blank" rel="noopener">Site do grupo</a>`);
+    if (p.pagina) links.push(`<a class="chip" href="${esc(p.pagina)}" target="_blank" rel="noopener">Página</a>`);
+    if (p.instagram) links.push(`<a class="chip" href="${igUrl(p.instagram)}" target="_blank" rel="noopener">${esc(p.instagram)}</a>` +
+      (p.instagram_confirmado ? "" : ` <span class="chip aviso">a confirmar</span>`));
+    if (p.lattes) links.push(`<a class="chip" href="${esc(p.lattes)}" target="_blank" rel="noopener">Lattes</a>`);
+    const logo = p.logo ? `<img src="${esc(p.logo)}" alt="Logo de ${esc(p.grupo || p.nome)}" loading="lazy">` : "";
+    const nome = p.lattes ? `<a href="${esc(p.lattes)}" target="_blank" rel="noopener">${esc(p.nome)}</a>` : esc(p.nome);
+    return `<div class="pessoa">${logo}<div>
+      <div class="nome">${nome}</div>
+      <div class="grupo ${p.grupo ? "" : "vazio"}">${p.grupo ? esc(p.grupo) : "Grupo não identificado no levantamento"}</div>
+      <div class="links">${links.join("")}</div>
+      ${blocoExtensao(p)}
+    </div></div>`;
+  }
+
+  function listaAgrupada(lista) {
+    const grupos = {};
+    lista.forEach(p => { const k = p.instituicao + " · " + p.cidade; (grupos[k] = grupos[k] || []).push(p); });
+    return Object.keys(grupos).sort().map(k =>
+      `<div class="inst">${esc(k.split(" · ")[0])} <small>${esc(k.split(" · ")[1])}</small></div>` +
+      grupos[k].map(cartao).join("")).join("");
+  }
+
+  const painel = document.getElementById("painel");
+  const avisoFiltro = () => filtro === "todos" ? "" :
+    `<p class="sub">Filtro: <b>${FILTROS[filtro].rotulo}</b>.</p>`;
+
+  function painelInicial() {
+    ufAberta = null;
+    const porUF = agruparUF(ativos());
+    const ufs = Object.keys(porUF).sort((a, b) => porUF[b].length - porUF[a].length || a.localeCompare(b));
+    const max = Math.max(1, ...ufs.map(u => porUF[u].length));
+    painel.innerHTML = `<h2>Pesquisadores por estado</h2>${avisoFiltro()}
+      <p class="sub">Escolha um estado para ver instituições, grupos e projetos.</p>
+      ${ufs.length ? `<ul class="ranking">${ufs.map(uf => `<li><button data-uf="${uf}">
+        <span>${UF_NOME[uf]}</span><span class="barra"><i style="width:${100 * porUF[uf].length / max}%"></i></span>
+        <b>${porUF[uf].length}</b></button></li>`).join("")}</ul>`
+        : `<p class="vazio-filtro">Ninguém com esse filtro ainda.</p>`}`;
+    painel.querySelectorAll("button[data-uf]").forEach(b => b.onclick = () => mostrarUF(b.dataset.uf));
+    destacar(null);
+  }
+
+  function mostrarUF(uf) {
+    ufAberta = uf;
+    const lista = agruparUF(ativos())[uf] || [];
+    const nInst = new Set(lista.map(p => p.instituicao)).size;
+    painel.innerHTML = `<button class="voltar">← Todos os estados</button>
+      <h2>${UF_NOME[uf]}</h2>${avisoFiltro()}
+      <p class="sub">${plural(lista.length, "pesquisador", "pesquisadores")} em ${plural(nInst, "instituição", "instituições")}</p>
+      ${lista.length ? listaAgrupada(lista) : `<p class="vazio-filtro">Ninguém neste estado com esse filtro.</p>`}`;
+    painel.querySelector(".voltar").onclick = painelInicial;
+    painel.scrollTop = 0;
+    destacar(uf);
+  }
+
+  function mostrarPonto(lista) {
+    ufAberta = null;
+    painel.innerHTML = `<button class="voltar">← Todos os estados</button>
+      <h2>${esc(lista[0].instituicao)}</h2>${avisoFiltro()}
+      <p class="sub">${esc(lista[0].cidade)}, ${UF_NOME[lista[0].uf]} · ${plural(lista.length, "pesquisador", "pesquisadores")}</p>
+      ${lista.map(cartao).join("")}`;
+    painel.querySelector(".voltar").onclick = painelInicial;
+    painel.scrollTop = 0;
+    destacar(lista[0].uf);
+  }
+
+  const busca = document.getElementById("busca");
+  const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  function buscar() {
+    const q = norm(busca.value.trim());
+    if (!q) { painelInicial(); return; }
+    const achados = ativos().filter(p => norm([p.nome, p.grupo, p.instituicao, p.cidade, UF_NOME[p.uf],
+      ...p.extensao.map(x => x.nome + " " + (x.descricao || ""))].join(" ")).includes(q));
+    painel.innerHTML = `<h2>Busca</h2>${avisoFiltro()}<p class="sub">${plural(achados.length, "resultado", "resultados")}</p>
+      ${achados.length ? listaAgrupada(achados) : "<p>Nada encontrado.</p>"}`;
+  }
+  busca.addEventListener("input", buscar);
+
+  // Exterior
+  const porPais = {};
+  D.exterior.forEach(e => { (porPais[e.pais] = porPais[e.pais] || []).push(e); });
+  document.getElementById("paises").innerHTML = Object.keys(porPais).sort((a, b) => porPais[b].length - porPais[a].length)
+    .map(pais => `<div class="pais"><h3>${esc(pais)} · ${porPais[pais].length}</h3><ul>
+      ${porPais[pais].map(e => `<li>${esc(e.nome)} <span>(${esc(e.instituicao)})</span></li>`).join("")}</ul></div>`).join("");
+
+  // Mapa
+  const cores = ["#edecec", "#e1cde5", "#a99bc9", "#55539f", "#382666"];
+  const corPara = n => !n ? "#ffffff" : n === 1 ? cores[1] : n <= 3 ? cores[2] : n <= 7 ? cores[3] : cores[4];
+  const mapa = L.map("mapa", { zoomSnap: 0.25, scrollWheelZoom: false });
+  mapa.attributionControl.setPrefix(false).addAttribution("Malha: IBGE");
+  let camadaUF = null;
+  const camadaPontos = L.layerGroup();
+  const camEstados = document.getElementById("cam-estados");
+  const camPontos = document.getElementById("cam-pontos");
+
+  function estiloUF(f) {
+    const n = (agruparUF(ativos())[f.properties.uf] || []).length;
+    const sel = f.properties.uf === ufAberta;
+    if (!camEstados.checked) return { fillColor: "#ffffff", fillOpacity: 1, color: "#cfc8d8", weight: sel ? 3 : 1 };
+    return { fillColor: corPara(n), fillOpacity: 1, weight: sel ? 3 : 1,
+             color: sel ? "#000000" : (n ? "#ffffff" : "#cfc8d8") };
+  }
+  function destacar(uf) {
+    if (!camadaUF) return;
+    camadaUF.eachLayer(l => {
+      const sel = l.feature.properties.uf === uf;
+      l.setStyle(Object.assign(estiloUF(l.feature), { weight: sel ? 3 : 1 }, sel ? { color: "#000000" } : {}));
+    });
+  }
+
+  function desenharPontos() {
+    camadaPontos.clearLayers();
+    const pontos = {};
+    ativos().forEach(p => { const k = p.instituicao + "|" + p.cidade; (pontos[k] = pontos[k] || []).push(p); });
+    Object.values(pontos).forEach(lista => {
+      const p = lista[0];
+      L.circleMarker([p.lat, p.lon], {
+        radius: 5 + 2.2 * Math.sqrt(lista.length), color: "#382666", weight: 2,
+        fillColor: filtro === "extensao" ? "#e1cde5" : "#ffffff", fillOpacity: 0.95
+      }).bindTooltip(`${p.instituicao} (${p.cidade}): ${lista.length}`)
+        .on("click", e => { L.DomEvent.stopPropagation(e); mostrarPonto(lista); })
+        .addTo(camadaPontos);
+    });
+    if (camPontos.checked) camadaPontos.addTo(mapa); else mapa.removeLayer(camadaPontos);
+  }
+
+  function atualizarTudo() {
+    numeros();
+    if (camadaUF) {
+      camadaUF.eachLayer(l => {
+        l.setStyle(estiloUF(l.feature));
+        const n = (agruparUF(ativos())[l.feature.properties.uf] || []).length;
+        l.setTooltipContent(`${UF_NOME[l.feature.properties.uf]}: ${plural(n, "pesquisador", "pesquisadores")}`);
+      });
+      desenharPontos();
+    }
+    if (busca.value.trim()) buscar(); else if (ufAberta) mostrarUF(ufAberta); else painelInicial();
+  }
+
+  document.querySelectorAll("#filtros .filtro").forEach(b => b.onclick = () => {
+    filtro = b.dataset.f;
+    document.querySelectorAll("#filtros .filtro").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    atualizarTudo();
+  });
+  camEstados.onchange = () => { if (camadaUF) camadaUF.eachLayer(l => l.setStyle(estiloUF(l.feature))); };
+  camPontos.onchange = desenharPontos;
+
+  numeros();
+  painelInicial();
+
+  fetch("https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR?formato=application/vnd.geo+json&qualidade=minima&intrarregiao=UF")
+    .then(r => r.json())
+    .then(geo => {
+      geo.features.forEach(f => { f.properties.uf = COD_UF[Number(f.properties.codarea)]; });
+      camadaUF = L.geoJSON(geo, {
+        style: estiloUF,
+        onEachFeature: (f, layer) => {
+          const n = (agruparUF(ativos())[f.properties.uf] || []).length;
+          layer.bindTooltip(`${UF_NOME[f.properties.uf]}: ${plural(n, "pesquisador", "pesquisadores")}`, { sticky: true });
+          layer.on("click", () => mostrarUF(f.properties.uf));
+        }
+      }).addTo(mapa);
+      mapa.fitBounds(camadaUF.getBounds(), { padding: [10, 10] });
+      desenharPontos();
+
+      const legenda = L.control({ position: "bottomleft" });
+      legenda.onAdd = () => {
+        const div = L.DomUtil.create("div", "legenda");
+        div.innerHTML = "<b>Pesquisadores</b><br>" +
+          [["1", cores[1]], ["2 a 3", cores[2]], ["4 a 7", cores[3]], ["8 ou mais", cores[4]]]
+            .map(([t, c]) => `<i style="background:${c}"></i>${t}`).join("<br>") +
+          `<br><i style="background:#fff;border:2px solid #382666;border-radius:50%;width:10px"></i>instituição`;
+        return div;
+      };
+      legenda.addTo(mapa);
+    })
+    .catch(() => {
+      document.getElementById("mapa").innerHTML =
+        '<p class="erro-mapa">Não foi possível carregar a malha dos estados do IBGE. A lista ao lado continua funcionando.</p>';
+    });
+})();
+</script>
+</body>
+</html>
