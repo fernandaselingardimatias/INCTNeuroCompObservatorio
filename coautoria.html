@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Rede de coautoria · INCT NeuroComp</title>
+<meta name="description" content="Rede de coautoria entre os pesquisadores do INCT NeuroComp, calculada a partir dos currículos Lattes e, para os colaboradores no exterior, do OpenAlex.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Michroma&display=swap" rel="stylesheet">
+<style>
+  /* Mesmas cores e fontes do mapa do INCT (index.html). */
+  :root {
+    --roxo: #382666;
+    --roxo-medio: #55539f;
+    --roxo-claro: #a99bc9;
+    --lilas: #e1cde5;
+    --cinza-claro: #edecec;
+    --cinza: #7a7a7a;
+    --fundo: #f7f6f7;
+    --cartao: #ffffff;
+    --texto: #1d1430;
+    --texto-suave: #5b5566;
+    --borda: #dcd6e2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: "Barlow", "DIN Pro", system-ui, sans-serif; background: var(--fundo); color: var(--texto); font-size: 16px; line-height: 1.5; }
+  a { color: var(--roxo-medio); }
+  header { background: var(--roxo); color: #fff; padding: 20px 16px 22px; }
+  .topo { max-width: 1240px; margin: 0 auto; display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  .topo img { height: 64px; width: auto; }
+  .topo .volta { color: var(--lilas); font-size: .88rem; text-decoration: none; }
+  .topo .volta:hover { text-decoration: underline; }
+  .topo h1 { font-family: "Michroma", "Conthrax", sans-serif; font-weight: 400; font-size: 1.35rem; letter-spacing: .04em; margin: 2px 0 6px; }
+  .topo p { margin: 0; color: var(--lilas); max-width: 720px; }
+  .numeros { max-width: 1240px; margin: 18px auto 0; display: flex; gap: 10px; flex-wrap: wrap; }
+  .numero { background: rgba(255,255,255,.08); border: 1px solid rgba(225,205,229,.35); border-radius: 10px; padding: 8px 14px; min-width: 120px; }
+  .numero b { font-family: "Michroma", sans-serif; font-weight: 400; font-size: 1.3rem; display: block; }
+  .numero span { color: var(--lilas); font-size: .85rem; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; }
+  .controles { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .controles input[type=search] { flex: 1 1 260px; padding: 10px 12px; font: inherit; border: 1px solid var(--borda); border-radius: 10px; background: #fff; }
+  .controles input:focus { outline: 2px solid var(--roxo-medio); outline-offset: 1px; }
+  .dica { color: var(--texto-suave); font-size: .9rem; }
+  .filtros { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
+  .filtros fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .filtros legend { float: left; margin-right: 6px; font-weight: 700; color: var(--roxo); font-size: .9rem; }
+  .filtro { font: inherit; font-size: .88rem; padding: 5px 12px; border-radius: 999px; cursor: pointer; border: 1px solid var(--borda); background: #fff; color: var(--texto); }
+  .filtro[aria-pressed="true"] { background: var(--roxo); border-color: var(--roxo); color: #fff; }
+  .filtro:focus-visible, .camada input:focus-visible { outline: 2px solid var(--roxo-medio); outline-offset: 2px; }
+  .camada { font-size: .9rem; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .camada input { accent-color: var(--roxo); }
+  .camada select { font: inherit; padding: 2px 4px; border-radius: 6px; border: 1px solid var(--borda); }
+  .etapa { background: var(--lilas); color: var(--roxo); border-radius: 10px; padding: 6px 12px; font-weight: 600; }
+  .grade { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+  #grafo { position: relative; height: 680px; border-radius: 14px; border: 1px solid var(--borda); background: #fff; overflow: hidden; }
+  #grafo svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #grafo svg:active { cursor: grabbing; }
+  .zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .zoom button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--borda); background: #fff; color: var(--roxo); font: 700 1.1rem/1 "Barlow", sans-serif; cursor: pointer; }
+  .zoom button:hover { background: #f6f0f8; }
+  .legenda { position: absolute; left: 10px; bottom: 10px; background: rgba(255,255,255,.94); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borda); font-size: .8rem; line-height: 1.7; }
+  .legenda i { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 6px; vertical-align: -2px; border: 3px solid; }
+  .legenda .l { display: inline-block; width: 22px; margin-right: 6px; vertical-align: middle; border-top: 1px solid var(--roxo-claro); }
+  .legenda .l.ext { border-top-style: dashed; border-top-color: var(--roxo); }
+  .dica-flutuante { position: absolute; pointer-events: none; background: var(--roxo); color: #fff; font-size: .82rem; padding: 4px 8px; border-radius: 6px; white-space: nowrap; opacity: 0; transition: opacity .1s; }
+  .aresta { stroke: var(--roxo-claro); stroke-linecap: round; cursor: pointer; }
+  .aresta.ext { stroke: var(--roxo-medio); stroke-dasharray: 5 4; }
+  .aresta.apagada { stroke-opacity: .06 !important; }
+  .aresta.destaque { stroke: var(--roxo); stroke-opacity: .95 !important; }
+  .no { cursor: pointer; }
+  .no .anel { fill: var(--lilas); stroke: var(--roxo-medio); }
+  .no.int .anel { fill: var(--roxo); stroke: var(--roxo-claro); }
+  .no .iniciais { font: 400 10px "Michroma", sans-serif; fill: var(--roxo); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .no.int .iniciais { fill: #fff; }
+  .no .fundo-logo { fill: #fff; }
+  .no text.rotulo { font: 600 12px "Barlow", sans-serif; fill: var(--texto); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+  .no.isolado text.rotulo { fill: var(--texto-suave); font-weight: 400; }
+  .no.apagado { opacity: .15; }
+  .no.selecionado .anel { stroke: var(--roxo); stroke-width: 5px; }
+  .no.int.selecionado .anel { stroke: var(--lilas); }
+  .no:focus { outline: none; }
+  .no:focus-visible .anel { stroke: #000; }
+  .painel { background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 16px; height: 680px; overflow-y: auto; }
+  .painel h2 { font-family: "Michroma", sans-serif; font-weight: 400; font-size: 1.05rem; color: var(--roxo); margin: 0 0 4px; line-height: 1.35; }
+  .painel .sub { color: var(--texto-suave); margin: 0 0 14px; font-size: .92rem; }
+  .painel h3 { font-weight: 700; font-size: 1rem; color: var(--roxo); margin: 16px 0 8px; }
+  .ranking { list-style: none; padding: 0; margin: 0; }
+  .ranking li { margin: 0 0 6px; }
+  .ranking button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 10px; background: #fff; font: inherit; font-size: .94rem; cursor: pointer; text-align: left; }
+  .ranking button:hover { border-color: var(--roxo-medio); background: #f6f0f8; }
+  .ranking .n { font-family: "Michroma", sans-serif; color: var(--roxo); font-size: .95rem; min-width: 26px; text-align: right; }
+  .ranking .par { flex: 1; min-width: 0; }
+  .marca { font-size: .72rem; padding: 0 7px; border-radius: 999px; background: var(--roxo); color: #fff; margin-left: 4px; white-space: nowrap; }
+  .pessoa { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--borda); border-left: 4px solid var(--roxo-medio); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  .pessoa.int { border-left-color: var(--roxo); }
+  .pessoa > div { min-width: 0; }
+  .pessoa img { width: 60px; height: 60px; object-fit: contain; flex: none; border-radius: 8px; background: #fff; border: 1px solid var(--borda); }
+  .pessoa img.foto { width: 60px; height: 80px; object-fit: cover; border: 3px solid var(--lilas); }
+  .pessoa .nome { font-weight: 700; }
+  .pessoa .onde { color: var(--texto-suave); font-size: .92rem; }
+  .links { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .chip { font-size: .82rem; padding: 2px 9px; border-radius: 999px; text-decoration: none; background: #fff; color: var(--roxo-medio); border: 1px solid var(--lilas); }
+  .chip:hover { background: #f6f0f8; }
+  .nota { font-size: .86rem; color: var(--texto-suave); margin: 6px 0 0; }
+  .artigos { list-style: none; padding: 0; margin: 0; }
+  .artigos li { padding: 8px 0; border-bottom: 1px solid var(--cinza-claro); font-size: .92rem; }
+  .artigos li:last-child { border-bottom: 0; }
+  .artigos .t { font-weight: 600; }
+  .artigos .r { color: var(--texto-suave); font-size: .86rem; }
+  .artigos .outros { color: var(--roxo-medio); font-size: .84rem; }
+  .voltar { background: none; border: 0; color: var(--roxo-medio); font: inherit; cursor: pointer; padding: 0; margin-bottom: 10px; }
+  section.bloco { margin-top: 32px; }
+  section.bloco h2 { font-family: "Michroma", sans-serif; font-weight: 400; color: var(--roxo); font-size: 1.1rem; margin: 0 0 10px; }
+  .notas { font-size: .94rem; color: var(--texto-suave); max-width: 880px; }
+  .notas li { margin-bottom: 6px; }
+  footer { background: var(--roxo); color: var(--lilas); text-align: center; padding: 18px 16px; font-size: .88rem; }
+  footer a { color: #fff; }
+  .erro { padding: 24px; color: var(--texto-suave); }
+  @media (max-width: 860px) {
+    .grade { grid-template-columns: 1fr; }
+    #grafo { height: 480px; }
+    .painel { height: auto; max-height: 560px; }
+    .topo h1 { font-size: 1.1rem; }
+    .topo img { height: 48px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="topo">
+    <img src="logo-neurocomp.png" alt="INCT NeuroComp, INCT de Computação Neural">
+    <div>
+      <a class="volta" href="./">← Onde está o INCT NeuroComp (mapa)</a>
+      <h1>Rede de coautoria do INCT NeuroComp</h1>
+      <p>Quem já publicou com quem entre os pesquisadores do INCT. A espessura da ligação é o número de artigos em periódico em comum.</p>
+    </div>
+  </div>
+  <div class="numeros" id="numeros"></div>
+</header>
+
+<main>
+  <div class="controles">
+    <input id="busca" type="search" placeholder="Buscar pessoa ou instituição" aria-label="Buscar pessoa ou instituição">
+    <label class="camada etapa"><input type="checkbox" id="internacionais"> Incluir os colaboradores no exterior</label>
+  </div>
+  <div class="filtros">
+    <fieldset id="filtros">
+      <legend>Destacar</legend>
+      <button class="filtro" data-f="todos" aria-pressed="true">Todos</button>
+      <button class="filtro" data-f="Nordeste" aria-pressed="false">Nordeste</button>
+      <button class="filtro" data-f="Sudeste" aria-pressed="false">Sudeste</button>
+      <button class="filtro" data-f="Sul" aria-pressed="false">Sul</button>
+      <button class="filtro" data-f="Centro-Oeste" aria-pressed="false">Centro-Oeste</button>
+      <button class="filtro" data-f="Exterior" aria-pressed="false" id="filtro-exterior" hidden>Exterior</button>
+    </fieldset>
+    <fieldset>
+      <legend>Mostrar</legend>
+      <label class="camada"><input type="checkbox" id="isolados" checked> Quem não tem coautoria no grupo</label>
+      <label class="camada">Ligações com pelo menos <select id="minimo" aria-label="Número mínimo de artigos por ligação"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select> artigo(s)</label>
+    </fieldset>
+  </div>
+  <p class="dica">Clique num nó para ver as parcerias da pessoa, ou numa ligação para ver os artigos. Arraste para mover, role para aproximar.</p>
+  <div class="grade">
+    <div id="grafo" role="region" aria-label="Grafo de coautoria">
+      <div class="zoom"><button id="mais" aria-label="Aproximar">+</button><button id="menos" aria-label="Afastar">−</button><button id="ajustar" aria-label="Enquadrar tudo">⤢</button></div>
+      <div class="legenda" aria-hidden="true">
+        <div><i style="border-color:var(--roxo-medio);background:var(--lilas)"></i>Pesquisador(a) no Brasil</div>
+        <div id="leg-int" hidden><i style="border-color:var(--roxo-claro);background:var(--roxo)"></i>Colaborador(a) no exterior</div>
+        <div><span class="l"></span>1 artigo <span class="l" style="border-top-width:7px;margin-left:8px"></span>20 artigos</div>
+        <div id="leg-ext" hidden><span class="l ext" style="border-top-width:2px"></span>ligação com o exterior (OpenAlex)</div>
+      </div>
+      <div class="dica-flutuante" id="dica"></div>
+    </div>
+    <aside class="painel" id="painel" aria-live="polite"></aside>
+  </div>
+
+  <section class="bloco">
+    <h2>Como a rede foi calculada</h2>
+    <ul class="notas" id="metodo"></ul>
+  </section>
+</main>
+
+<footer>INCT NeuroComp · Equipe ADC · dados públicos da Plataforma Lattes e do OpenAlex · versão de <span id="versao"></span></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="coautoria-dados.js"></script>
+<script>
+(function () {
+  const D = window.COAUTORIA;
+  const grafoEl = document.getElementById("grafo");
+  if (!D || !window.d3) { grafoEl.innerHTML = '<p class="erro">Não foi possível carregar o grafo. Ele precisa de internet para a biblioteca D3 e do arquivo coautoria-dados.js na mesma pasta.</p>'; return; }
+
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const REGIAO = { AL:"Nordeste", BA:"Nordeste", CE:"Nordeste", MA:"Nordeste", PB:"Nordeste", PE:"Nordeste", PI:"Nordeste", RN:"Nordeste", SE:"Nordeste",
+    ES:"Sudeste", MG:"Sudeste", RJ:"Sudeste", SP:"Sudeste", PR:"Sul", RS:"Sul", SC:"Sul", DF:"Centro-Oeste", GO:"Centro-Oeste", MT:"Centro-Oeste", MS:"Centro-Oeste",
+    AC:"Norte", AM:"Norte", AP:"Norte", PA:"Norte", RO:"Norte", RR:"Norte", TO:"Norte" };
+  const nos = D.nos.map(n => ({...n, int: n.tipo === "internacional", regiao: n.tipo === "internacional" ? "Exterior" : (REGIAO[n.local] || "")}));
+  const todas = D.arestas.map(e => ({...e, source: e.a, target: e.b, ext: nos[e.a].int || nos[e.b].int}));
+  const idLattes = d => ((d.lattes || "").match(/\d{16}/) || [""])[0];
+  const fotoLattes = d => `https://busca-cv-lattes-api.cnpq.br/busca-textual-api/v1/foto-perfil/${idLattes(d)}`;
+  const iniciais = nome => nome.split(/\s+/).filter(w => /^[A-ZÀ-Ý]/.test(w)).filter((w, k, a) => k === 0 || k === a.length - 1).map(w => w[0]).join("");
+  const curto = nome => { const p = nome.split(" "); return p.length > 1 ? p[0] + " " + p[p.length - 1] : nome; };
+  document.getElementById("versao").textContent = D.gerado_em.split("-").reverse().join("/");
+
+  // Estado
+  let comInt = false, filtro = "todos", mostrarIsolados = true, minimo = 1, busca = "", selecionado = null;
+  let arestas = [], vizinhos = new Map();
+  const visivel = n => comInt || !n.int;
+
+  function recalcular() {
+    arestas = todas.filter(e => visivel(nos[e.a]) && visivel(nos[e.b]));
+    nos.forEach(n => { n.grau = 0; n.peso = 0; n.distintos = new Set(); });
+    vizinhos = new Map(nos.map(n => [n.i, new Set()]));
+    arestas.forEach(e => {
+      for (const [x, y] of [[e.a, e.b], [e.b, e.a]]) { nos[x].grau++; nos[x].peso += e.n; e.artigos.forEach(k => nos[x].distintos.add(k)); vizinhos.get(x).add(y); }
+    });
+    nos.forEach(n => { n.emComum = n.distintos.size; n.r = n.grau ? 18 + Math.min(12, Math.sqrt(n.peso) * 1.5) : 15; });
+  }
+  recalcular();
+
+  function numeros() {
+    const vis = nos.filter(visivel);
+    const arts = new Set(arestas.flatMap(e => e.artigos));
+    document.getElementById("numeros").innerHTML = [
+      [vis.filter(n => !n.int).length, "pesquisadores no Brasil"],
+      ...(comInt ? [[vis.filter(n => n.int).length, "colaboradores no exterior"]] : []),
+      [vis.filter(n => n.grau).length, "com coautoria no grupo"],
+      [arestas.length, "parcerias"],
+      [arts.size, "artigos em comum"],
+    ].map(([n, t]) => `<div class="numero"><b>${n}</b><span>${t}</span></div>`).join("");
+  }
+
+  // SVG
+  const W = Math.max(320, grafoEl.clientWidth), H = Math.max(320, grafoEl.clientHeight);
+  const cx = W / 2, cy = H / 2;
+  const svg = d3.select(grafoEl).insert("svg", ":first-child").attr("viewBox", [0, 0, W, H]);
+  const defs = svg.append("defs");
+  const g = svg.append("g");
+  const camArestas = g.append("g"), camNos = g.append("g");
+  const largura = n => 1 + Math.sqrt(n) * 1.4;
+  let linhas = camArestas.selectAll("line"), no = camNos.selectAll("g");
+
+  const no0 = camNos.selectAll("g").data(nos).join("g")
+    .attr("tabindex", 0).attr("role", "button");
+  no0.append("circle").attr("class", "anel");
+  no0.filter(d => d.logo).append("circle").attr("class", "fundo-logo");
+  no0.append("text").attr("class", "iniciais").text(d => iniciais(d.nome));
+  no0.filter(d => d.logo).append("image").attr("href", d => d.logo).attr("preserveAspectRatio", "xMidYMid meet")
+    .on("error", function () { d3.select(this.parentNode).select(".fundo-logo").remove(); this.remove(); });
+  // Foto do Lattes, carregada direto do servidor do CNPq e recortada no círculo; sem foto, fica o logo ou as iniciais.
+  const recortes = defs.selectAll("clipPath").data(nos.filter(d => idLattes(d))).join("clipPath").attr("id", d => "rc" + d.i);
+  recortes.append("circle");
+  no0.filter(d => idLattes(d)).append("image").attr("class", "foto").attr("href", d => fotoLattes(d))
+    .attr("preserveAspectRatio", "xMidYMid slice").attr("clip-path", d => `url(#rc${d.i})`)
+    .on("error", function () { this.remove(); });
+  no0.append("text").attr("class", "rotulo").text(d => d.curto || curto(d.nome));
+  no = no0;
+
+  function desenharNos() {
+    no.attr("class", d => "no" + (d.int ? " int" : "") + (d.grau ? "" : " isolado"))
+      .attr("aria-label", d => `${d.nome}, ${d.grau} parceria(s) no grupo`);
+    no.select(".anel").attr("r", d => d.r).attr("stroke-width", d => d.grau ? 4 : 3);
+    no.select(".fundo-logo").attr("r", d => d.r - 4);
+    recortes.select("circle").attr("r", d => d.r - 3);
+    no.select(".foto").attr("x", d => -(d.r - 3)).attr("y", d => -(d.r - 3)).attr("width", d => 2 * (d.r - 3)).attr("height", d => 2 * (d.r - 3));
+    no.select("image:not(.foto)").attr("x", d => -(d.r - 6) * .8).attr("y", d => -(d.r - 6) * .8).attr("width", d => 1.6 * (d.r - 6)).attr("height", d => 1.6 * (d.r - 6));
+    no.select(".rotulo").attr("y", d => d.r + 13);
+    linhas = camArestas.selectAll("line").data(arestas, d => d.a + "-" + d.b).join("line")
+      .attr("class", d => "aresta" + (d.ext ? " ext" : "")).attr("stroke-width", d => largura(d.n))
+      .attr("stroke-opacity", d => 0.4 + Math.min(0.45, d.n / 25));
+    linhas.on("mousemove", (ev, d) => mostrarDica(ev, `${nos[d.a].nome} — ${nos[d.b].nome}: ${d.n} artigo${d.n > 1 ? "s" : ""}`)).on("mouseleave", esconderDica)
+      .on("click", (ev, d) => { ev.stopPropagation(); selecionarAresta(d); });
+  }
+
+  // Disposição: quem tem coautoria no centro; quem não tem, num anel por fora.
+  let sim = null;
+  function dispor() {
+    nos.forEach(n => { n.fx = n.fy = null; });
+    const vis = nos.filter(visivel), lig = vis.filter(n => n.grau);
+    lig.forEach((n, k) => { if (n.x == null) { n.x = cx + 80 * Math.cos(k); n.y = cy + 80 * Math.sin(k); } });
+    if (sim) sim.stop();
+    sim = d3.forceSimulation(lig)
+      .force("link", d3.forceLink(arestas).id(d => d.i).distance(d => 95 - Math.min(35, d.n * 2)).strength(0.45))
+      .force("carga", d3.forceManyBody().strength(-300))
+      .force("colisao", d3.forceCollide().radius(d => d.r + 16))
+      .force("x", d3.forceX(cx).strength(0.07)).force("y", d3.forceY(cy).strength(0.07)).stop();
+    for (let i = 0; i < 500; i++) sim.tick();
+    const isol = vis.filter(n => !n.grau).sort((a, b) => a.int - b.int || a.nome.localeCompare(b.nome));
+    const raio = (d3.max(lig, n => Math.hypot(n.x - cx, n.y - cy)) || 150) + 70;
+    isol.forEach((n, k) => { const ang = -Math.PI / 2 + 2 * Math.PI * k / isol.length; n.fx = n.x = cx + raio * Math.cos(ang); n.fy = n.y = cy + raio * Math.sin(ang); });
+    sim.nodes(vis);
+    sim.on("tick", posicionar);
+    no.style("display", d => visivel(d) && (mostrarIsolados || d.grau) ? null : "none");
+    posicionar();
+  }
+  function posicionar() {
+    linhas.attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+    no.attr("transform", d => `translate(${d.x ?? cx},${d.y ?? cy})`);
+  }
+
+  const zoom = d3.zoom().scaleExtent([0.25, 5]).on("zoom", ev => g.attr("transform", ev.transform));
+  svg.call(zoom).on("dblclick.zoom", null);
+  function enquadrar(anim = true) {
+    const vis = nos.filter(n => visivel(n) && (mostrarIsolados || n.grau));
+    if (!vis.length) return;
+    const [x0, x1] = d3.extent(vis, n => n.x), [y0, y1] = d3.extent(vis, n => n.y);
+    const pad = 50, k = Math.min(3, 0.95 / Math.max((x1 - x0 + 2 * pad) / W, (y1 - y0 + 2 * pad) / H));
+    const t = d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+    (anim ? svg.transition().duration(500) : svg).call(zoom.transform, t);
+  }
+  document.getElementById("mais").onclick = () => svg.transition().call(zoom.scaleBy, 1.4);
+  document.getElementById("menos").onclick = () => svg.transition().call(zoom.scaleBy, 1 / 1.4);
+  document.getElementById("ajustar").onclick = () => enquadrar();
+
+  no.call(d3.drag()
+    .on("start", (ev, d) => { if (!ev.active) sim.alphaTarget(0.2).restart(); d.fx = d.x; d.fy = d.y; })
+    .on("drag", (ev, d) => { d.fx = ev.x; d.fy = ev.y; })
+    .on("end", (ev, d) => { if (!ev.active) sim.alphaTarget(0); if (d.grau) { d.fx = null; d.fy = null; } }));
+
+  const dica = document.getElementById("dica");
+  function mostrarDica(ev, texto) {
+    const r = grafoEl.getBoundingClientRect();
+    dica.textContent = texto; dica.style.opacity = 1;
+    dica.style.left = Math.max(4, Math.min(r.width - dica.offsetWidth - 8, ev.clientX - r.left + 12)) + "px";
+    dica.style.top = (ev.clientY - r.top + 12) + "px";
+  }
+  const esconderDica = () => { dica.style.opacity = 0; };
+  no.on("mousemove", (ev, d) => mostrarDica(ev, d.grau ? `${d.nome}: ${d.grau} parceria${d.grau > 1 ? "s" : ""}, em ${d.emComum} artigo${d.emComum > 1 ? "s" : ""}` : `${d.nome}: sem coautoria no grupo`)).on("mouseleave", esconderDica)
+    .on("click", (ev, d) => { ev.stopPropagation(); selecionarNo(d); })
+    .on("keydown", (ev, d) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selecionarNo(d); } });
+  svg.on("click", () => inicio());
+
+  // Filtros e busca
+  const passaFiltro = n => filtro === "todos" || n.regiao === filtro;
+  const casaBusca = n => { const t = norm(busca); return !t || norm(n.nome + " " + n.instituicao + " " + n.local).includes(t); };
+  function aplicar() {
+    no.style("display", d => visivel(d) && (mostrarIsolados || d.grau) ? null : "none")
+      .classed("apagado", d => !(passaFiltro(d) && casaBusca(d)) || (selecionado != null && selecionado !== d.i && !vizinhos.get(selecionado).has(d.i)))
+      .classed("selecionado", d => d.i === selecionado);
+    linhas.style("display", d => d.n < minimo ? "none" : null)
+      .classed("apagada", d => !(filtro === "Exterior" ? passaFiltro(nos[d.a]) || passaFiltro(nos[d.b]) : passaFiltro(nos[d.a]) && passaFiltro(nos[d.b])) || (selecionado != null && d.a !== selecionado && d.b !== selecionado))
+      .classed("destaque", d => selecionado != null && (d.a === selecionado || d.b === selecionado));
+  }
+  document.querySelectorAll("#filtros .filtro").forEach(b => b.addEventListener("click", () => {
+    filtro = b.dataset.f;
+    document.querySelectorAll("#filtros .filtro").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+    aplicar();
+  }));
+  document.getElementById("isolados").addEventListener("change", e => { mostrarIsolados = e.target.checked; aplicar(); enquadrar(); });
+  document.getElementById("minimo").addEventListener("change", e => { minimo = +e.target.value; aplicar(); });
+  document.getElementById("busca").addEventListener("input", e => {
+    busca = e.target.value.trim(); aplicar();
+    const achados = nos.filter(n => visivel(n) && busca && casaBusca(n));
+    if (achados.length === 1) selecionarNo(achados[0], false);
+  });
+  document.getElementById("internacionais").addEventListener("change", e => {
+    comInt = e.target.checked;
+    document.getElementById("filtro-exterior").hidden = !comInt;
+    document.getElementById("leg-int").hidden = !comInt;
+    document.getElementById("leg-ext").hidden = !comInt;
+    if (!comInt && filtro === "Exterior") document.querySelector('#filtros [data-f="todos"]').click();
+    selecionado = null; recalcular(); desenharNos(); dispor(); numeros(); inicio(); enquadrar();
+  });
+
+  // Painel
+  const painel = document.getElementById("painel");
+  const marcaInt = n => n.int ? `<span class="marca">${esc(n.local)}</span>` : "";
+  const porChave = new Map(nos.map(n => [n.chave, n]));
+  function listaArtigos(ks, destacar) {
+    return `<ul class="artigos">` + ks.map(k => D.artigos[k]).sort((a, b) => String(b.anos).localeCompare(String(a.anos))).map(a => {
+      const outros = a.ids.length > 2 ? a.ids.map(id => porChave.get(id)).filter(n => n && visivel(n) && !destacar.includes(n.i)).map(n => n.nome) : [];
+      const fonte = a.fonte === "openalex" ? "OpenAlex" : a.fonte === "lattes+openalex" ? "OpenAlex, conferido no Lattes" : "Lattes";
+      const doi = a.doi ? ` · <a href="${esc(a.doi)}" target="_blank" rel="noopener">DOI</a>` : "";
+      return `<li><div class="t">${esc(a.titulo)}</div><div class="r">${a.revista ? esc(a.revista) + ", " : ""}${esc(String(a.anos).replace("/", " ou "))} · fonte: ${fonte}${/[AM]/.test(a.casamento) ? " · título com grafia diferente entre os currículos" : ""}${doi}</div>${outros.length ? `<div class="outros">Também com ${esc(outros.join(", "))}</div>` : ""}</li>`;
+    }).join("") + `</ul>`;
+  }
+  function inicio() {
+    selecionado = null; aplicar();
+    const top = [...arestas].sort((a, b) => b.n - a.n || nos[a.a].nome.localeCompare(nos[b.a].nome)).slice(0, 20);
+    painel.innerHTML = `<h2>Parcerias mais fortes</h2><p class="sub">Pares com mais artigos em comum${comInt ? ", incluindo o exterior" : " entre os pesquisadores no Brasil"}. Clique para ver os artigos.</p>
+      <ol class="ranking">${top.map(e => `<li><button data-e="${arestas.indexOf(e)}"><span class="par">${esc(nos[e.a].nome)}${marcaInt(nos[e.a])} e ${esc(nos[e.b].nome)}${marcaInt(nos[e.b])}</span><span class="n">${e.n}</span></button></li>`).join("")}</ol>
+      <h3>Quem tem mais parcerias no grupo</h3>
+      <ol class="ranking">${nos.filter(n => visivel(n) && n.grau).sort((a, b) => b.grau - a.grau || b.peso - a.peso).slice(0, 10).map(n => `<li><button data-n="${n.i}"><span class="par">${esc(n.nome)}${marcaInt(n)}</span><span class="n">${n.grau}</span></button></li>`).join("")}</ol>`;
+    painel.querySelectorAll("[data-e]").forEach(b => b.onclick = () => selecionarAresta(arestas[+b.dataset.e]));
+    painel.querySelectorAll("[data-n]").forEach(b => b.onclick = () => selecionarNo(nos[+b.dataset.n]));
+  }
+  function cartao(n) {
+    const lido = n.int
+      ? `Colaborador(a) no exterior. Artigos lidos do OpenAlex${n.openalex ? "" : " (perfil não identificado)"}.`
+      : n.situacao === "lido" ? `Lattes lido: ${n.artigos} artigo${n.artigos === 1 ? "" : "s"} em periódico${n.periodo ? `, de ${n.periodo.replace("–", " a ")}` : ""}. Atualizado pela pessoa em ${n.atualizado}.`
+      : "O Lattes desta pessoa não pôde ser lido, e os artigos dela não entraram na conta.";
+    const links = [
+      n.lattes && `<a class="chip" href="${esc(n.lattes)}" target="_blank" rel="noopener">Lattes</a>`,
+      n.orcid && `<a class="chip" href="${esc(n.orcid)}" target="_blank" rel="noopener">ORCID</a>`,
+      n.openalex && `<a class="chip" href="https://openalex.org/${esc(n.openalex)}" target="_blank" rel="noopener">OpenAlex</a>`,
+    ].filter(Boolean).join("");
+    const foto = idLattes(n) ? `<img class="foto" loading="lazy" referrerpolicy="no-referrer" src="${fotoLattes(n)}" alt="" onerror="this.remove()">` : "";
+    return `<div class="pessoa${n.int ? " int" : ""}">${foto}${n.logo ? `<img src="${esc(n.logo)}" alt="" onerror="this.remove()">` : ""}<div>
+      <div class="nome">${esc(n.nome)}</div><div class="onde">${esc(n.instituicao)}${n.local ? " · " + esc(n.local) : ""}</div>
+      <div class="links">${links}</div><p class="nota">${lido}</p></div></div>`;
+  }
+  function selecionarNo(n, centrar = true) {
+    selecionado = n.i; aplicar();
+    const minhas = arestas.filter(e => e.a === n.i || e.b === n.i).sort((a, b) => b.n - a.n);
+    painel.innerHTML = `<button class="voltar">← Parcerias mais fortes</button>${cartao(n)}` +
+      (minhas.length ? `<h3>${minhas.length} parceria${minhas.length > 1 ? "s" : ""} no grupo, em ${n.emComum} artigo${n.emComum > 1 ? "s" : ""}</h3>
+        <ol class="ranking">${minhas.map(e => { const o = nos[e.a === n.i ? e.b : e.a]; return `<li><button data-e="${arestas.indexOf(e)}"><span class="par">${esc(o.nome)}${marcaInt(o)}</span><span class="n">${e.n}</span></button></li>`; }).join("")}</ol>`
+      : `<p class="sub" style="margin-top:12px">Nenhum artigo em periódico em comum com outra pessoa do INCT${comInt ? "" : " no Brasil"}, pelas fontes lidas.</p>`);
+    painel.querySelector(".voltar").onclick = inicio;
+    painel.querySelectorAll("[data-e]").forEach(b => b.onclick = () => selecionarAresta(arestas[+b.dataset.e]));
+    if (centrar && n.x != null) svg.transition().duration(500).call(zoom.translateTo, n.x, n.y);
+  }
+  function selecionarAresta(e) {
+    selecionado = null; aplicar();
+    linhas.classed("destaque", d => d === e).classed("apagada", d => d !== e);
+    no.classed("apagado", d => d.i !== e.a && d.i !== e.b);
+    painel.innerHTML = `<button class="voltar">← Parcerias mais fortes</button>
+      <h2>${esc(nos[e.a].nome)} e ${esc(nos[e.b].nome)}</h2><p class="sub">${e.n} artigo${e.n > 1 ? "s" : ""} em periódico em comum</p>
+      ${listaArtigos(e.artigos, [e.a, e.b])}
+      <p class="nota">Ver cada pessoa: <button class="voltar" data-n="${e.a}">${esc(nos[e.a].nome)}</button> · <button class="voltar" data-n="${e.b}">${esc(nos[e.b].nome)}</button></p>`;
+    painel.querySelector(".voltar").onclick = inicio;
+    painel.querySelectorAll("[data-n]").forEach(b => b.onclick = () => selecionarNo(nos[+b.dataset.n]));
+  }
+
+  // Método, a partir dos próprios dados
+  const nac = nos.filter(n => !n.int), lidos = nac.filter(n => n.situacao === "lido"), fora = nac.filter(n => n.situacao !== "lido");
+  const nAprox = D.artigos.filter(a => /[AM]/.test(a.casamento)).length;
+  document.getElementById("metodo").innerHTML = [
+    `Pessoas: os ${nac.length} pesquisadores principais no Brasil e os ${nos.length - nac.length} colaboradores no exterior do <a href="./">mapa do INCT NeuroComp</a>, que vêm do levantamento da equipe e de <a href="https://inctneurocomp.com/researchers/">inctneurocomp.com/researchers</a>.`,
+    `Entre os pesquisadores no Brasil: a seção "Artigos completos publicados em periódicos" do Lattes de cada um, lida na Plataforma Lattes em ${esc(D.lido_em)}. Foram ${lidos.length} currículos e ${lidos.reduce((s, n) => s + n.artigos, 0)} artigos. Resumos, capítulos, livros e trabalhos em congresso não entram.`,
+    `Duas pessoas ficam ligadas quando o mesmo artigo aparece no Lattes das duas. Os artigos foram casados pelo título normalizado (sem acentos, pontuação e diferença de maiúsculas), com o ano igual ou vizinho. ${nAprox} casos com grafia diferente foram aceitos depois de conferidos um a um. O DOI não foi usado, porque a página do Lattes o mostra cortado em boa parte dos artigos.`,
+    `Colaboradores no exterior: não têm Lattes. Os artigos vêm do <a href="https://openalex.org">OpenAlex</a>, pelo perfil identificado pelo ORCID. Ligação entre dois deles: artigo ou revisão no OpenAlex com os dois perfis. Ligação com um pesquisador no Brasil: artigo do OpenAlex com afiliação brasileira, conferido pelo título no Lattes do pesquisador. As ligações com o exterior aparecem tracejadas.`,
+    `A rede mostra só coautoria dentro do INCT. Quem aparece sem ligação pode ter muitos coautores fora do grupo.`,
+    fora.length ? `Ficaram de fora da conta: ${fora.map(n => esc(n.nome)).join(", ")}.` : "",
+    `Um artigo que falte no Lattes de uma das pessoas, ou que o OpenAlex atribua a outro perfil, não gera ligação. A data de atualização de cada Lattes aparece no cartão.`,
+  ].filter(Boolean).map(t => `<li>${t}</li>`).join("");
+
+  desenharNos(); dispor(); numeros(); inicio(); enquadrar(false);
+})();
+</script>
+<!-- Contador de visitas (GoatCounter, sem cookies). Painel: https://inctneurocomp.goatcounter.com -->
+<script data-goatcounter="https://inctneurocomp.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
