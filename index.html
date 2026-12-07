@@ -98,7 +98,9 @@
     border: 1px solid var(--borda); border-left: 4px solid var(--roxo-medio);
     border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; display: flex; gap: 12px;
   }
-  .pessoa img { width: 48px; height: 48px; object-fit: contain; border-radius: 6px; background: var(--cinza-claro); flex: none; }
+  .pessoa .foto { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; border: 2px solid var(--lilas); background: var(--cinza-claro); flex: none; }
+  .pessoa .foto.ini { display: flex; align-items: center; justify-content: center; font-family: "Michroma", sans-serif; font-size: .85rem; color: var(--roxo); }
+  .pessoa .grupo .logo { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; background: #fff; border: 1px solid var(--borda); vertical-align: middle; margin-right: 6px; }
   .pessoa .nome { font-weight: 700; }
   .pessoa .nome a { color: var(--texto); text-decoration: none; }
   .pessoa .nome a:hover { text-decoration: underline; }
@@ -272,11 +274,17 @@
     if (p.instagram) links.push(`<a class="chip" href="${igUrl(p.instagram)}" target="_blank" rel="noopener">${esc(p.instagram)}</a>` +
       (p.instagram_confirmado ? "" : ` <span class="chip aviso">a confirmar</span>`));
     if (p.lattes) links.push(`<a class="chip" href="${esc(p.lattes)}" target="_blank" rel="noopener">Lattes</a>`);
-    const logo = p.logo ? `<img src="${esc(p.logo)}" alt="Logo de ${esc(p.grupo || p.nome)}" loading="lazy">` : "";
+    const logo = p.logo ? `<img class="logo" src="${esc(p.logo)}" alt="Logo de ${esc(p.grupo || p.nome)}" loading="lazy" onerror="this.remove()">` : "";
+    // Foto do Lattes, carregada direto do servidor do CNPq; sem foto, as iniciais.
+    const ini = p.nome.split(/\s+/).filter(w => /^[A-ZÀ-Ý]/.test(w)).filter((w, k, a) => k === 0 || k === a.length - 1).map(w => w[0]).join("");
+    const id = ((p.lattes || "").match(/\d{16}/) || [""])[0];
+    const foto = id
+      ? `<img class="foto" loading="lazy" referrerpolicy="no-referrer" alt="" src="https://busca-cv-lattes-api.cnpq.br/busca-textual-api/v1/foto-perfil/${id}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'foto ini',textContent:'${ini}'}))">`
+      : `<span class="foto ini">${ini}</span>`;
     const nome = p.lattes ? `<a href="${esc(p.lattes)}" target="_blank" rel="noopener">${esc(p.nome)}</a>` : esc(p.nome);
-    return `<div class="pessoa">${logo}<div>
+    return `<div class="pessoa">${foto}<div>
       <div class="nome">${nome}</div>
-      <div class="grupo ${p.grupo ? "" : "vazio"}">${p.grupo ? esc(p.grupo) : "Grupo não identificado no levantamento"}</div>
+      <div class="grupo ${p.grupo ? "" : "vazio"}">${logo}${p.grupo ? esc(p.grupo) : "Grupo não identificado no levantamento"}</div>
       <div class="links">${links.join("")}</div>
       ${blocoExtensao(p)}
     </div></div>`;
